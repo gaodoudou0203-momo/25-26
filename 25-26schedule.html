@@ -1,0 +1,375 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta name="x-poe-datastore-behavior" content="local_only"><meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://code.jquery.com https://unpkg.com https://d3js.org https://threejs.org https://cdn.plot.ly https://stackpath.bootstrapcdn.com https://maps.googleapis.com https://cdn.tailwindcss.com https://ajax.googleapis.com https://kit.fontawesome.com https://cdn.datatables.net https://maxcdn.bootstrapcdn.com https://code.highcharts.com https://tako-static-assets-production.s3.amazonaws.com https://www.youtube.com https://fonts.googleapis.com https://fonts.gstatic.com https://pfst.cf2.poecdn.net https://puc.poecdn.net https://i.imgur.com https://wikimedia.org https://*.icons8.com https://*.giphy.com https://picsum.photos https://images.unsplash.com; frame-src 'self' https://www.youtube.com https://trytako.com; child-src 'self'; manifest-src 'self'; worker-src 'self'; upgrade-insecure-requests; block-all-mixed-content;">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>电商 OKR 序列作业日历 (点击交互版)</title>
+    <!-- 引入 FullCalendar 核心库 -->
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.js"></script>
+    <style>
+        :root {
+            /* 基础配色 */
+            --bg-body: #f8fafc;
+            
+            /* 任务类型颜色 */
+            --ops-submit: #dcfce7; /* 提交运管 - 绿色系 */
+            --ops-border: #22c55e;
+            
+            --internal-do: #eff6ff; /* 电商内部 - 蓝色系 */
+            --internal-border: #3b82f6;
+
+            /* 警示色 (系统提交) */
+            --alert-bg: #fef2f2;
+            --alert-border: #ef4444;
+            
+            /* 系列专属色 (用于高亮链路时的左边框) */
+            --s-meg-review:     #0ea5e9; /* Sky Blue */
+            --s-xl-review:      #d946ef; /* Fuchsia */
+            --s-xl-rev-1000:    #0d9488; /* Teal (1000字版) */
+            --s-xl-goal-filing: #4f46e5; /* Indigo (新增：目标备案) */
+            --s-meg-set:        #8b5cf6; /* Violet */
+            --s-xl-set:         #f97316; /* Orange */
+            --s-ceo:            #b91c1c; /* Red */
+        }
+
+        body { 
+            font-family: -apple-system, "Microsoft YaHei", sans-serif; 
+            background: var(--bg-body); 
+            padding: 20px; 
+            margin: 0; 
+            transition: background 0.3s; 
+        }
+        .container { max-width: 1400px; margin: 0 auto; }
+
+        /* --- 图例与说明 --- */
+        .header-panel {
+            background: white; padding: 15px 20px; border-radius: 8px; margin-bottom: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1); display: flex; flex-wrap: wrap; gap: 20px; align-items: center;
+        }
+        .legend-item { display: flex; align-items: center; font-size: 13px; color: #475569; font-weight: 500; }
+        .dot { width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+        .hint-text { margin-left: auto; font-size: 12px; color: #64748b; background: #f1f5f9; padding: 4px 10px; border-radius: 20px; }
+        
+        /* --- 日历主体 --- */
+        .calendar-wrapper {
+            background: white; padding: 20px; border-radius: 12px; margin-bottom: 30px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+        }
+        .month-title { 
+            font-size: 20px; font-weight: 800; color: #1e293b; margin-bottom: 15px; 
+            border-left: 5px solid #334155; padding-left: 12px; display: flex; align-items: center;
+        }
+        .month-badge {
+            font-size: 12px; background: #e2e8f0; color: #64748b; padding: 2px 8px; 
+            border-radius: 10px; margin-left: 10px; font-weight: normal;
+        }
+
+        /* --- FullCalendar 覆盖样式 --- */
+        .fc-event { cursor: pointer; border: none !important; background: transparent !important; margin-bottom: 5px !important; }
+        .fc-daygrid-day-top { flex-direction: row; } /* 让日期数字靠左 */
+        
+        /* --- 卡片样式 --- */
+        .task-card {
+            padding: 6px 8px; border-radius: 4px; background: white;
+            border: 1px solid #e2e8f0; border-left-width: 4px;
+            font-size: 11px; line-height: 1.4; color: #334155;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); position: relative;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+
+        /* 类型区分 */
+        .type-internal { background-color: var(--internal-do); border-left-color: var(--internal-border); }
+        .type-ops { background-color: var(--ops-submit); border-left-color: var(--ops-border); }
+        
+        /* === 系统提交警示样式 === */
+        .type-system-alert {
+            background-color: var(--alert-bg) !important;
+            border-left-color: var(--alert-border) !important;
+            border-right: 1px solid var(--alert-border) !important;
+            border-top: 1px solid var(--alert-border) !important;
+            border-bottom: 1px solid var(--alert-border) !important;
+            z-index: 5;
+        }
+
+        /* 呼吸动画 */
+        @keyframes pulse-alert {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.1); opacity: 0.8; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .alert-icon {
+            display: inline-block;
+            margin-right: 4px;
+            animation: pulse-alert 1.5s infinite ease-in-out;
+            font-size: 14px;
+        }
+
+        /* 状态修饰 */
+        .status-pre { border-left-style: dashed; } 
+        .status-post { border-left-style: double; border-left-width: 5px; } 
+
+        /* 标签 */
+        .card-header { display: flex; justify-content: space-between; margin-bottom: 4px; align-items: center; }
+        .level-tag { 
+            font-size: 9px; padding: 2px 5px; border-radius: 3px; color: white; font-weight: 800; 
+            box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+        }
+        .lvl-bg { background: #0369a1; }
+        .lvl-bu { background: #be123c; }
+        .lvl-ceo { background: #7f1d1d; border: 1px solid #450a0a; }
+
+        .series-tag {
+            font-size: 9px; padding: 1px 4px; border-radius: 3px; margin-left: 4px;
+            font-weight: 700; background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1;
+            display: inline-flex; align-items: center;
+        }
+
+        .time-badge { background: rgba(255,255,255,0.9); color: #c2410c; font-weight: 700; padding: 0 4px; border-radius: 2px; font-size: 10px; border: 1px solid #fed7aa; }
+
+        .task-title { font-weight: 700; display: block; margin-bottom: 2px; }
+        .task-action { color: #64748b; font-size: 10px; display: block; }
+        
+        /* 关键前缀颜色 */
+        .p-pre { color: #0284c7; } 
+        .p-rev { color: #334155; } 
+        .p-post { color: #d97706; } 
+        .p-sub { color: #15803d; } 
+
+        /* === 核心交互：点击联动特效 === */
+        
+        /* 1. 当 Body 处于“有激活系列”状态时，所有卡片默认变暗 */
+        body.has-active-series .task-card {
+            opacity: 0.15;
+            filter: grayscale(100%);
+            transform: scale(0.98);
+        }
+
+        /* 2. 只有被激活的那个系列的卡片，恢复高亮并放大 */
+        body.has-active-series .task-card.active-series {
+            opacity: 1;
+            filter: none;
+            transform: scale(1.03);
+            z-index: 100;
+            box-shadow: 0 10px 20px -5px rgba(0, 0, 0, 0.15);
+            border-color: #94a3b8;
+        }
+
+        /* 3. 为激活的卡片添加一个明显的左侧指示条颜色，区分不同系列 */
+        body.has-active-series .task-card.active-series.s-meg-review     { border-left-color: var(--s-meg-review) !important; }
+        body.has-active-series .task-card.active-series.s-xl-review      { border-left-color: var(--s-xl-review) !important; }
+        body.has-active-series .task-card.active-series.s-xl-rev-1000    { border-left-color: var(--s-xl-rev-1000) !important; }
+        body.has-active-series .task-card.active-series.s-xl-goal-filing { border-left-color: var(--s-xl-goal-filing) !important; } /* 新增 */
+        body.has-active-series .task-card.active-series.s-meg-set        { border-left-color: var(--s-meg-set) !important; }
+        body.has-active-series .task-card.active-series.s-xl-set         { border-left-color: var(--s-xl-set) !important; }
+        body.has-active-series .task-card.active-series.s-ceo            { border-left-color: var(--s-ceo) !important; }
+
+    </style>
+<script src="https://puc.poecdn.net/authenticated_preview_page/syncedState.3f7572448765332f3047.js"></script></head>
+<body>
+
+<div class="container">
+    <div class="header-panel">
+        <div style="font-weight:bold; margin-right:15px;">💡 图例说明：</div>
+        <div class="legend-item"><div class="dot" style="background:var(--internal-do)"></div>电商内部</div>
+        <div class="legend-item"><div class="dot" style="background:var(--ops-submit)"></div>提交运管</div>
+        <div class="legend-item"><div class="dot" style="background:var(--alert-bg); border:1px solid var(--alert-border)"></div>🚨 系统提交(警示)</div>
+        <div class="legend-item" style="margin-left: 20px;"><span class="level-tag lvl-ceo">CEO</span> CEO事项</div>
+        
+        <div class="hint-text">🖱️ 点击任意卡片可锁定查看完整链路，点击空白处取消</div>
+    </div>
+
+    <!-- 12月日历 -->
+    <div class="calendar-wrapper">
+        <div class="month-title">2025年 12月 <span class="month-badge">December</span></div>
+        <div id="cal-dec"></div>
+    </div>
+
+    <!-- 1月日历 -->
+    <div class="calendar-wrapper">
+        <div class="month-title">2026年 1月 <span class="month-badge">January</span></div>
+        <div id="cal-jan"></div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        
+        // 系列定义
+        const S_MEG_REV        = 's-meg-review'; 
+        const S_XL_REV         = 's-xl-review';  
+        const S_XL_REV_1000    = 's-xl-rev-1000'; 
+        const S_XL_GOAL_FILING = 's-xl-goal-filing'; // 新增：晓黎目标备案独立系列
+        const S_MEG_SET        = 's-meg-set';    
+        const S_XL_SET         = 's-xl-set';
+        const S_CEO            = 's-ceo';     
+
+        // 全局状态：当前激活的系列ID
+        let currentActiveSeries = null;
+
+        // 完整数据源
+        const allEvents = [
+            // ==================== 1. MEG Review (350字) ====================
+            { title: '【前序】MEG Review 350字', date: '2025-12-19', time: '18:00', type: 'internal', status: 'pre', level: 'BG', series: S_MEG_REV, sName: 'MEG-350', action: '数据季度预估' },
+            { title: '【查阅】MEG Review 350字', date: '2025-12-23', type: 'internal', level: 'BG', series: S_MEG_REV, sName: 'MEG-350', action: '线下阅读' },
+            { title: '【提交】MEG Review 350字', date: '2025-12-24', time: '18:00', type: 'ops', level: 'BG', series: S_MEG_REV, sName: 'MEG-350', action: '提交文档(预估版)' },
+            { title: '【后续】MEG Review 350字', date: '2026-01-05', time: '14:00', type: 'internal', status: 'post', level: 'BG', series: S_MEG_REV, sName: 'MEG-350', action: '刷新完整季度数据' },
+            { title: '【提交】MEG Review 350字', date: '2026-01-06', time: '18:00', type: 'ops', status: 'post', level: 'BG', series: S_MEG_REV, sName: 'MEG-350', action: '二次刷新(完整版)' },
+
+            // ==================== 2. 晓黎 Review (完整版) ====================
+            { title: '【前序】晓黎 Review 完整版', date: '2025-12-22', time: '12:00', type: 'internal', status: 'pre', level: 'BU', series: S_XL_REV, sName: '晓黎-Review', action: '数据季度预估' },
+            { title: '【查阅】晓黎 Review 完整版', date: '2025-12-23', type: 'internal', level: 'BU', series: S_XL_REV, sName: '晓黎-Review', action: '开会核对' },
+            { title: '【提交】晓黎 Review 完整版', date: '2025-12-24', time: '18:00', type: 'ops', level: 'BU', series: S_XL_REV, sName: '晓黎-Review', action: '提交文档(预估版)' },
+            { title: '【后续】晓黎 Review 完整版', date: '2026-01-05', time: '14:00', type: 'internal', status: 'post', level: 'BU', series: S_XL_REV, sName: '晓黎-Review', action: '刷新完整季度数据' },
+            { title: '【提交】晓黎 Review 完整版', date: '2026-01-06', time: '18:00', type: 'ops', status: 'post', level: 'BU', series: S_XL_REV, sName: '晓黎-Review', action: '二次刷新(完整版)' },
+
+            // ==================== 3. CEO 25Q4 目标达成备案 (👑 CEO) ====================
+            { title: '【查阅】CEO 25Q4 备案', date: '2026-01-01', type: 'internal', level: 'CEO', series: S_CEO, sName: 'CEO-25Q4', action: '1月待定，暂未下发' },
+
+            // ==================== 4. 晓黎 目标达成备案 (独立系列) ====================
+            // 修改：Series 改为 S_XL_GOAL_FILING，sName 改为 晓黎-目标备案
+            { title: '【前序】晓黎目标达成备案', date: '2026-01-09', time: '18:00', type: 'internal', status: 'pre', level: 'BU', series: S_XL_GOAL_FILING, sName: '晓黎-目标备案', action: '完整季度数据' },
+            { title: '【查阅】晓黎目标达成备案', date: '2026-01-09', type: 'internal', level: 'BU', series: S_XL_GOAL_FILING, sName: '晓黎-目标备案', action: '提交后线下阅读' },
+            { title: '【提交】晓黎目标达成备案', date: '2026-01-23', time: '18:00', type: 'ops', level: 'BU', series: S_XL_GOAL_FILING, sName: '晓黎-目标备案', action: '提交文档' },
+
+            // ==================== 5. 晓黎 Review 1000字版 (独立系列) ====================
+            { title: '【查阅】晓黎 Review 1000字', date: '2026-01-19', type: 'internal', level: 'BU', series: S_XL_REV_1000, sName: '晓黎-1000字', action: '线下阅读' },
+            { title: '【提交】晓黎 Review 1000字', date: '2026-01-23', time: '18:00', type: 'ops', isSystem: true, level: 'BU', series: S_XL_REV_1000, sName: '晓黎-1000字', action: '⚠️ 提交系统' },
+
+            // ==================== 6. MEG 26设定 ====================
+            { title: '【提交】MEG 26设定', date: '2025-12-09', end: '2025-12-12', type: 'ops', level: 'BG', series: S_MEG_SET, sName: 'MEG-26设定', action: '预计提交区间' },
+            
+            // ==================== 7. MEG 26目标备案 ====================
+            { title: '【查阅】MEG 26目标备案', date: '2025-12-16', type: 'internal', level: 'BG', series: S_MEG_SET, sName: 'MEG-26设定', action: '暂定(未下发模板)' },
+            { title: '【提交】MEG 26目标备案', date: '2025-12-18', time: '18:00', type: 'ops', level: 'BG', series: S_MEG_SET, sName: 'MEG-26设定', action: '提交运管' },
+            { title: '【提交】MEG 26目标备案', date: '2026-01-09', type: 'ops', status: 'post', level: 'BG', series: S_MEG_SET, sName: 'MEG-26设定', action: '补充提交(如有刷新)' },
+
+            // ==================== 8. 晓黎 N-1 设定 ====================
+            { title: '【查阅】晓黎 N-1 设定', date: '2025-12-24', type: 'internal', level: 'BU', series: S_XL_SET, sName: '晓黎-26设定', action: '开会核对' },
+
+            // ==================== 9. 晓黎 26设定 (🚨 系统提交点 2 & 3) ====================
+            { title: '【前序】晓黎 26设定(Draft)', date: '2025-12-24', type: 'internal', status: 'pre', level: 'BU', series: S_XL_SET, sName: '晓黎-26设定', action: '-1会议后业助初稿' },
+            { title: '【查阅】晓黎 26设定', date: '2025-12-25', type: 'internal', level: 'BU', series: S_XL_SET, sName: '晓黎-26设定', action: '开会核对' },
+            { title: '【后续】晓黎 26设定(定稿)', date: '2025-12-26', type: 'internal', status: 'post', level: 'BU', series: S_XL_SET, sName: '晓黎-26设定', action: '会议后业助定稿' },
+            
+            // 🚨 系统点 2
+            { title: '【提交】晓黎 26设定(系统)', date: '2025-12-31', type: 'ops', isSystem: true, level: 'BU', series: S_XL_SET, sName: '晓黎-26设定', action: '⚠️ 系统预发布(无目标)' },
+            
+            // 🚨 系统点 3
+            { title: '【提交】晓黎 26设定(系统)', date: '2026-01-23', type: 'ops', isSystem: true, level: 'BU', series: S_XL_SET, sName: '晓黎-26设定', action: '⚠️ 系统正式发布(带目标)' },
+
+            // ==================== 10. CEO 26Q1 目标设定备案 (👑 CEO) ====================
+            { title: '【查阅】CEO 26Q1 备案', date: '2026-01-01', type: 'internal', level: 'CEO', series: S_CEO, sName: 'CEO-26设定', action: '1月待定，暂未下发' },
+
+            // ==================== 11. 晓黎 26目标备案 ====================
+            { title: '【前序】晓黎 26目标备案', date: '2026-01-16', time: '18:00', type: 'internal', status: 'pre', level: 'BU', series: S_XL_SET, sName: '晓黎-26设定', action: '提交前序材料' },
+            { title: '【查阅】晓黎 26目标备案', date: '2026-01-16', type: 'internal', level: 'BU', series: S_XL_SET, sName: '晓黎-26设定', action: '提交后线下阅读' },
+            { title: '【提交】晓黎 26目标备案', date: '2026-01-23', time: '18:00', type: 'ops', level: 'BU', series: S_XL_SET, sName: '晓黎-26设定', action: '提交文档' }
+        ];
+
+        // 核心逻辑：切换系列显示状态
+        function toggleSeries(seriesId) {
+            if (currentActiveSeries === seriesId) {
+                // 如果点的是当前已激活的，则取消激活
+                resetView();
+            } else {
+                // 激活新系列
+                currentActiveSeries = seriesId;
+                document.body.classList.add('has-active-series');
+                
+                // 1. 移除所有已激活类
+                document.querySelectorAll('.active-series').forEach(el => el.classList.remove('active-series'));
+                
+                // 2. 为当前系列添加激活类
+                document.querySelectorAll(`.${seriesId}`).forEach(el => el.classList.add('active-series'));
+            }
+        }
+
+        // 重置视图
+        function resetView() {
+            currentActiveSeries = null;
+            document.body.classList.remove('has-active-series');
+            document.querySelectorAll('.active-series').forEach(el => el.classList.remove('active-series'));
+        }
+
+        // 点击空白处重置
+        document.addEventListener('click', function(e) {
+            // 如果点击的不是卡片本身，则重置
+            if (!e.target.closest('.task-card')) {
+                resetView();
+            }
+        });
+
+        function initCalendar(elId, initialDate, specificEvents) {
+            let calendarEl = document.getElementById(elId);
+            let calendar = new FullCalendar.Calendar(calendarEl, {
+                initialView: 'dayGridMonth',
+                initialDate: initialDate,
+                locale: 'zh-cn',
+                headerToolbar: false,
+                contentHeight: 'auto',
+                firstDay: 1,
+                showNonCurrentDates: false,
+                fixedWeekCount: false,
+                events: specificEvents,
+
+                eventContent: function(arg) {
+                    let p = arg.event.extendedProps;
+                    
+                    let typeClass = p.isSystem ? 'type-system-alert' : (p.type === 'internal' ? 'type-internal' : 'type-ops');
+                    let statusClass = p.status ? 'status-' + p.status : '';
+                    let levelClass = p.level === 'BG' ? 'lvl-bg' : (p.level === 'CEO' ? 'lvl-ceo' : 'lvl-bu');
+                    
+                    let titleHtml = arg.event.title;
+                    titleHtml = titleHtml.replace('【前序】', '<span class="p-pre">【前序】</span>');
+                    titleHtml = titleHtml.replace('【查阅】', '<span class="p-rev">【查阅】</span>');
+                    titleHtml = titleHtml.replace('【后续】', '<span class="p-post">【后续】</span>');
+                    titleHtml = titleHtml.replace('【提交】', '<span class="p-sub">【提交】</span>');
+
+                    let alertIcon = p.isSystem ? '<span class="alert-icon">🚨</span>' : '';
+                    let timeHtml = p.time ? `<span class="time-badge">${p.time}</span>` : '';
+
+                    return {
+                        html: `
+                        <div class="task-card ${typeClass} ${statusClass} ${p.series}" data-series="${p.series}">
+                            <div class="card-header">
+                                <div>
+                                    <span class="level-tag ${levelClass}">${p.level}</span>
+                                    <span class="series-tag">🔗${p.sName}</span>
+                                </div>
+                                ${timeHtml}
+                            </div>
+                            <span class="task-title">${alertIcon}${titleHtml}</span>
+                            <span class="task-action">${p.action}</span>
+                        </div>
+                        `
+                    };
+                },
+
+                eventDidMount: function(info) {
+                    let seriesId = info.event.extendedProps.series;
+                    let el = info.el.querySelector('.task-card'); // 获取内部的 task-card 元素
+                    
+                    // 状态持久化：如果当前渲染时该系列是激活的，立即添加类
+                    if (currentActiveSeries === seriesId) {
+                        el.classList.add('active-series');
+                    }
+
+                    // 绑定点击事件
+                    info.el.addEventListener('click', (e) => {
+                        e.stopPropagation(); // 阻止冒泡到 document
+                        toggleSeries(seriesId);
+                    });
+                }
+            });
+            calendar.render();
+        }
+
+        const eventsDec = allEvents.filter(e => e.date.includes('2025-12'));
+        const eventsJan = allEvents.filter(e => e.date.includes('2026-01'));
+
+        initCalendar('cal-dec', '2025-12-01', eventsDec);
+        initCalendar('cal-jan', '2026-01-01', eventsJan);
+    });
+</script>
+
+
+
+</body></html>
